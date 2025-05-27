@@ -21,7 +21,7 @@ def WDM(z_lens, z_source, log_mc, sigma_sub=0.025, log_mlow=6., log_mhigh=10.,
         LOS_normalization=1.0, geometry_type='DOUBLE_CONE', kwargs_cosmo=None,
         mdef_subhalos='TNFW', mdef_field_halos='TNFW', kwargs_density_profile={},
         host_scaling_factor=0.55, redshift_scaling_factor=0.37, two_halo_Lazar_correction=True,
-        draw_poisson=True, c_host=None, add_globular_clusters=False, kwargs_globular_clusters=None,
+        draw_poisson=True, c_host=None, add_globular_clusters=False, add_globular_clusters_ps=False, kwargs_globular_clusters=None,
         include_prompt_cusps=False, mass_threshold_sis=None):
 
     """
@@ -198,6 +198,10 @@ def WDM(z_lens, z_source, log_mc, sigma_sub=0.025, log_mlow=6., log_mhigh=10.,
         from pyHalo.realization_extensions import RealizationExtensions
         ext = RealizationExtensions(realization)
         realization = ext.add_globular_clusters(**kwargs_globular_clusters)
+    if add_globular_clusters_ps:
+        from pyHalo.realization_extensions import RealizationExtensions
+        ext = RealizationExtensions(realization)
+        realization = ext.add_globular_clusters_ps(**kwargs_globular_clusters)
     if mass_threshold_sis is not None:
         from pyHalo.realization_extensions import RealizationExtensions
         ext = RealizationExtensions(realization)

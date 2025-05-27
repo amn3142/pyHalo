@@ -685,6 +685,105 @@ class RealizationExtensions(object):
 
         return new_realization
 
+    def add_globular_clusters_ps(self, log10_mgc_mean, log10_mgc_sigma, rendering_radius_arcsec, gamma_mean=3.25,
+                              gamma_sigma=0.25, gc_concentration_mean=50, gc_concentration_sigma=10,
+                              gc_size_mean=100, gc_size_sigma=10, gc_surface_mass_density=10 ** 5.3,
+                              center_x=0, center_y=0):
+        #print('ps gcs')
+        #print(banana)
+        """
+        Add globular clusters at main deflector redshift following a log-normal mass distribution
+        :param log10_mgc_mean: the median log10(mass) of the GC's
+        :param log10_mgc_sigma: the standard deviation of the Gaussian mass function for log10(m)
+        :param rendering_radius_arcsec [arcsec]: sets the area around (center_x, center_y) where the GC's appear; GC's are
+        distributed uniformly in a circle centered at (center_x, center_y) with this radius
+        :param gamma_mean: the mean logarithmic power-law slope for the GCs
+        :param gamma_sigma: half the width of the slope distribution around gamma mean, assuming a uniform distribution
+        :param gc_concentration_mean: the ratio of the GC core size to the total size, where the total size is defined as
+        the radius enclosing the stated mass of the GC
+        :param gc_concentration_sigma: half the width of the distribution around gc_concentration_mean
+        :param gc_size_mean: the typical radial extend of the GC in light years
+        (the mass is defined as the mass inside this radius)
+        :param gc_size_sigma: half the width of the uniform distribution of gc size
+        :param gc_surface_mass_density: the surface mass density of GCs in units of M_sun / kpc^2
+        :param center_x: center of rendering area in arcsec
+        :param center_y: center of rendering area in arcsec
+        :return: an instance of Realization that includes the GC's
+        """
+        if isinstance(center_x, int) or isinstance(center_x, float):
+            center_x = [center_x]
+            center_y = [center_y]
+        assert len(center_x) == len(center_y)
+        GC_realization = None
+        lens_cosmo = self._realization.lens_cosmo
+        z = self._realization.lens_cosmo.z_lens
+        kpc_per_arcsec = self._realization.lens_cosmo.cosmo.kpc_proper_per_asec(z)
+        # determine number of GCs
+        integral = np.exp(np.log(10 ** log10_mgc_mean) + np.log(10 ** log10_mgc_sigma) ** 2 / 2)
+        mass_in_gc = np.pi * gc_surface_mass_density * (rendering_radius_arcsec * kpc_per_arcsec) ** 2
+        n = int(mass_in_gc / integral)
+        mfunc = Gaussian(n, log10_mgc_mean, log10_mgc_sigma)
+
+        #i=0
+        for x_center, y_center in zip(center_x, center_y):
+            m = mfunc.draw()
+            uniform_spatial_distribution = Uniform(rendering_radius_arcsec, self._realization.geometry)
+            x_kpc, y_kpc = uniform_spatial_distribution.draw(len(m), z, 1.0, x_center, y_center)
+            x = x_kpc / self._realization.lens_cosmo.cosmo.kpc_proper_per_asec(z)
+            y = y_kpc / self._realization.lens_cosmo.cosmo.kpc_proper_per_asec(z)
+            #GCS = []
+            '''for (m_gc, x_center_gc, y_center_gc) in zip(m, x, y):
+                #gamma = np.random.uniform(gamma_mean - gamma_sigma, gamma_mean + gamma_sigma)
+                #gc_concentration = np.random.uniform(gc_concentration_mean - gc_concentration_sigma,
+                                                     gc_concentration_mean + gc_concentration_sigma)
+                #gc_size = np.random.uniform(gc_size_mean - gc_size_sigma, gc_size_mean + gc_size_sigma)
+                #gc_size_lightyear = gc_size * (m_gc / 10 ** 5) ** (1 / 3)
+                #gc_profile_args = {'gamma': gamma,
+                #                   'gc_size_lightyear': gc_size_lightyear,
+                #                   'gc_concentration': gc_concentration}
+                unique_tag = np.random.rand()
+
+
+
+                #profile = GlobularCluster(m_gc, x_center_gc, y_center_gc, lens_cosmo.z_lens, lens_cosmo,
+                #                          gc_profile_args, unique_tag)
+                #GCS.append(profile)
+            '''
+            mass_definition = 'PT_MASS'
+            #redshifts = np.append(redshifts, np.array([z] * len(m_smooth)))
+            redshifts = np.array([z]*len(m))
+            mdefs = [mass_definition]*len(m)
+            r3d = np.array([None]*len(m))
+            subhalo_flag = [False]*len(m)
+            kwargs_halo_model = {'truncation_model': None, 'concentration_model': None, 'kwargs_density_profile': {}}
+
+            gcs_realization = Realization(m, x, y, r3d, mdefs, redshifts, subhalo_flag,
+                                         self._realization.lens_cosmo, kwargs_halo_model=kwargs_halo_model,
+                                         mass_sheet_correction=False)
+
+
+            '''gcs_realization = Realization.from_halos(GCS, self._realization.lens_cosmo,
+                                                     self._realization.kwargs_halo_model,
+                                                     self._realization.apply_mass_sheet_correction,
+                                                     self._realization.rendering_classes,
+                                                     self._realization._rendering_center_x,
+                                                     self._realization._rendering_center_y,
+                                                     self._realization.geometry)
+            '''
+            #print('gcs %s'%i)
+            #print(np.log10(m), x, y)
+
+            if GC_realization is None:
+                GC_realization = gcs_realization
+            else:
+                GC_realization = GC_realization.join(gcs_realization)
+            #i+=1
+        # print('added '+str(len(GC_realization.halos))+' globular clusters... ')
+        #print('final gc realization')
+        #print(gcs_realization)
+        new_realization = self._realization.join(GC_realization)
+        return new_realization
+
     def add_primordial_black_holes(self, pbh_mass_fraction, kwargs_pbh_mass_function, mass_fraction_in_halos,
                                    x_image_interp_list, y_image_interp_list, r_max_arcsec, arcsec_per_pixel=0.005,
                                    rescale_normalizations=True):
