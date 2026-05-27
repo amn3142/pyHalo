@@ -117,7 +117,14 @@ class CoreCollapsedHalo(Halo):
         """
         See documentation in base class (Halos/halo_base.py)
         """
-        return ['CORE_COLLAPSED_HALO']
+        return ['PSEUDO_DPL', 'TNFW']
+
+    @property
+    def lenstronomy_params(self):
+        """
+        See documentation in base class (Halos/halo_base.py)
+        """
+        return self.lenstronomy_params_split
 
     @property
     def profile_args(self):
@@ -219,37 +226,23 @@ class CoreCollapsedHaloBH(CoreCollapsedHalo):
                                'Rs': Rs_angle,
                         'alpha_Rs': alpha_Rs_envelope,
                         'r_trunc': r_trunc_arcsec}
-            kwargs_center = {'theta_E': theta_E_inner, 'center_x': x, 'cetner_y': y}
-            self._lenstronomy_args = [kwargs_center, kwargs_envelope]
-        return self._lenstronomy_args, None
+            kwargs_center = {'theta_E': theta_E_inner, 'center_x': x, 'center_y': y}
+            self._lenstronomy_args_split = [kwargs_center, kwargs_envelope]
+        return self._lenstronomy_args_split, None
 
     @property
     def lenstronomy_params(self):
         """
         See documentation in base class (Halos/halo_base.py)
         """
-        if not hasattr(self, '_lenstronomy_args'):
-            (theta_E_inner, Rs_angle, alpha_Rs_envelope, Rs_angle, r_trunc_arcsec) = self.profile_args
-
-            x, y = np.round(self.x, 4), np.round(self.y, 4)
-            Rs_angle = np.round(Rs_angle, 10)
-            r_trunc_arcsec = np.round(r_trunc_arcsec, 10)
-            alpha_Rs_envelope = np.round(alpha_Rs_envelope, 10)
-            theta_E_inner = np.round(theta_E_inner, 10)
-            kwargs = {'center_x': x, 'center_y': y,
-                      'Rs_outer': Rs_angle,
-                      'theta_E_inner': theta_E_inner,
-                      'alpha_Rs_outer': alpha_Rs_envelope,
-                      'r_trunc': r_trunc_arcsec}
-            self._lenstronomy_args = [kwargs]
-        return self._lenstronomy_args, None
+        return self.lenstronomy_params_split
 
     @property
     def lenstronomy_ID(self):
         """
         See documentation in base class (Halos/halo_base.py)
         """
-        return ['CORE_COLLAPSED_HALO_BH']
+        return ['POINT_MASS', 'TNFW']
 
     @property
     def profile_args(self):
