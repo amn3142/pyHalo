@@ -313,6 +313,18 @@ class TruncationGalacticus(object):
         m_bound = halo_mass * 10 ** log10mbound_over_minfall
         return m_bound
 
+    def calculate_mbound_batch(self, halos):
+        """
+        Batch-compute bound mass for a list of halos, pre-populating _mbound_galacticus_definition
+        on each with a single vectorized interpolator call instead of one per halo.
+        """
+        log10c = np.array([np.log10(h.c) for h in halos])
+        time_arr = np.array([self.halo_time_since_infall(h) for h in halos])
+        chost_arr = np.full(len(halos), self._chost)
+        log10f_arr = self._mass_loss_interp.evaluate_batch(log10c, time_arr, chost_arr)
+        for halo, log10f in zip(halos, log10f_arr):
+            halo._mbound_galacticus_definition = halo.mass * 10.0 ** log10f
+
     def truncation_radius_halo(self, halo, psuedo_nfw=False):
         """
         Compute the truncation radius using the class attributes of an instance of Halo

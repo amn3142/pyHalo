@@ -4,6 +4,31 @@ from pyHalo.Halos.tnfw_halo_util import tnfw_mass_fraction
 from lenstronomy.LensModel.Profiles.tnfw import TNFW
 from scipy.optimize import minimize
 
+_log_derivative_table = None  # (gamma, interp1d) or None
+
+
+def initialize_log_derivative_lookup(gamma, path):
+    """
+    Load and cache the x*(tau) lookup table for log_derivative_inverse.
+    Call once before the forward-model iteration loop.
+
+    :param gamma: the log_slope_match value the table was built for; validated against the saved value
+    :param path: path to the .npz file produced by build_log_derivative_lookup.py
+    """
+    from scipy.interpolate import interp1d
+    global _log_derivative_table
+    data = np.load(path)
+    gamma_saved = float(data['gamma'])
+    if gamma_saved != gamma:
+        raise ValueError(
+            f"Lookup table was built for gamma={gamma_saved}, but requested gamma={gamma}. "
+            f"Rebuild the table with build_log_derivative_lookup.py --gamma {gamma}."
+        )
+    tau_grid = data['tau_grid']
+    x_star_grid = data['x_star_grid']
+    interp = interp1d(np.log(tau_grid), np.log(x_star_grid), kind='cubic')
+    _log_derivative_table = (gamma, interp)
+
 
 class TNFWFieldHalo(Halo):
     # we use the pseudo nfw methods to normalize profile
@@ -213,7 +238,17 @@ class TNFWFieldHalo(Halo):
         :param rt: truncation radius
         :return: the coordinate r where the log-slope equals gamma
         """
-        tau = rt/rs
+        tau = rt / rs
+        if _log_derivative_table is not None and _log_derivative_table[0] == gamma:
+            try:
+                x_star = np.exp(_log_derivative_table[1](np.log(tau)))
+                return x_star * rs
+            except ValueError:
+                import warnings
+                warnings.warn(
+                    f"tau={tau:.4f} outside lookup table range — falling back to Nelder-Mead. "
+                    f"Consider rebuilding the table with a wider tau range."
+                )
         def _func_to_minimize(x):
             if x < 0:
                 return np.inf

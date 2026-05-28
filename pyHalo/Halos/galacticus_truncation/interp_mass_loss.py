@@ -149,6 +149,22 @@ class InterpGalacticus(object):
         output = float(johnsonsu.rvs(a, b))
         return min(output, 0.0)
 
+    def evaluate_batch(self, log10c_arr, time_arr, chost_arr):
+        """
+        Vectorized evaluation for N halos: one RGI call and one rvs call instead of N of each.
+        :param log10c_arr: array of log10(concentration at infall), shape (N,)
+        :param time_arr: array of time since infall in Gyr, shape (N,)
+        :param chost_arr: array of host concentrations, shape (N,)
+        :return: array of log10(mbound/minfall) values, shape (N,)
+        """
+        log10c_arr = np.clip(log10c_arr, np.log10(2.0), np.log10(384.0))
+        time_arr = np.clip(time_arr, 0.0, 8.1)
+        chost_arr = np.clip(chost_arr, 4.0, 8.0)
+        points = np.column_stack([time_arr, log10c_arr, chost_arr])
+        a = self._a_interp(points)
+        b = self._b_interp(points)
+        return np.minimum(johnsonsu.rvs(a, b), 0.0)
+
 class InterpGalacticusMW(object):
     """
     This class implements a tidal evolution model for the Milky Way. The rmax option selects inside what volume the

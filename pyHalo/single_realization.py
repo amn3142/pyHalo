@@ -155,6 +155,18 @@ class Realization(object):
         :param bound_mass_minimum: the mass scale below which to discard halos
         :return: a realization in which no subhalo has a bound mass less than bound_mass_minimum
         """
+        # Batch pre-compute _mbound_galacticus_definition for all Galacticus subhalos at once,
+        # replacing ~N scalar RGI evaluations with one vectorized call.
+        galacticus_subhalos = [
+            h for h in self.halos
+            if h.is_subhalo
+            and hasattr(h, '_truncation_class')
+            and h._truncation_class.name == 'TruncationGalacticus'
+            and not hasattr(h, '_mbound_galacticus_definition')
+        ]
+        if galacticus_subhalos:
+            galacticus_subhalos[0]._truncation_class.calculate_mbound_batch(galacticus_subhalos)
+
         halos_new = []
         for halo in self.halos:
             if halo.is_subhalo:
